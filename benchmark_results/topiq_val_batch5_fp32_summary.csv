@@ -1,0 +1,2 @@
+﻿Model,Batch Size,Precision,Images,Average Time,Std Time,Latency ms,Throughput,Peak GPU Memory MB,PLCC,SRCC,Unassigned Calibrated RMSE
+topiq_nr,5,FP32,340,5.2942534000612795,0.0,15.571333529591998,64.2205754632116,691.8896484375,0.5670209988811804,0.46288837374356906,

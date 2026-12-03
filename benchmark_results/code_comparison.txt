@@ -1,0 +1,419 @@
+∆ƒ¿œ¿ª ∫Ò±≥«’¥œ¥Ÿ: inference_iqa.py - INFERENCE_IQA_OPTIMIZED.PY
+***** inference_iqa.py
+import argparse
+import glob
+***** INFERENCE_IQA_OPTIMIZED.PY
+import argparse
+import csv
+import glob
+*****
+
+***** inference_iqa.py
+import os
+from pyiqa import create_metric
+from tqdm import tqdm
+import csv
+from time import time
+
+***** INFERENCE_IQA_OPTIMIZED.PY
+import os
+import time
+from pathlib import Path
+from contextlib import nullcontext
+
+*****
+
+***** inference_iqa.py
+import torch
+
+***** INFERENCE_IQA_OPTIMIZED.PY
+import torch
+import pyiqa
+import numpy as np
+
+from PIL import Image
+from torchvision.transforms.functional import to_tensor
+from tqdm import tqdm
+
+*****
+
+***** inference_iqa.py
+
+def main():
+    """Inference demo for pyiqa."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        '-t', '--target', type=str, default=None, help='input image/folder path.'
+    )
+    parser.add_argument(
+        '-r',
+        '--ref',
+        type=str,
+        default=None,
+        help='reference image/folder path if needed.',
+    )
+    parser.add_argument(
+        '--device',
+        type=str,
+        default=None,
+        help='reference image/folder path if needed.',
+    )
+    parser.add_argument(
+        '--metric_mode',
+        type=str,
+        default='FR',
+        help='metric mode Full Reference or No Reference. options: FR|NR.',
+    )
+    parser.add_argument(
+        '-m',
+        '--metric_name',
+        type=str,
+        default='PSNR',
+        help='IQA metric name, case sensitive.',
+    )
+    parser.add_argument(
+        '--save_file', type=str, default=None, help='path to save results.'
+    )
+***** INFERENCE_IQA_OPTIMIZED.PY
+
+def load_images(image_paths, device):
+    images = []
+
+    for path in image_paths:
+        with Image.open(path) as img:
+            img = img.convert("RGB")
+            images.append(to_tensor(img))
+
+    return torch.stack(images).to(device)
+
+
+def get_batches(images, batch_size):
+    for start in range(0, len(images), batch_size):
+        yield images[start:start + batch_size]
+
+
+def inference(model, images, batch_size, use_fp16, device):
+
+    scores = []
+
+    with torch.inference_mode():
+
+        for batch in get_batches(images, batch_size):
+
+            if use_fp16:
+                context = torch.autocast(
+                    device_type="cuda",
+                    dtype=torch.float16
+                )
+            else:
+                context = nullcontext()
+
+            with context:
+                output = model(batch)
+
+            scores.extend(
+                output.detach().float().reshape(-1).cpu().tolist()
+            )
+
+    return scores
+
+
+def synchronize():
+    if torch.cuda.is_available():
+        torch.cuda.synchronize()
+
+
+def main():
+
+    parser = argparse.ArgumentParser(
+        description="Optimized IQA-PyTorch MUSIQ inference"
+    )
+*****
+
+***** inference_iqa.py
+
+    # Add a --verbose flag
+    parser.add_argument(
+        '-v',
+        '--verbose',
+        action='store_true',  # This makes it a flag (True when used, False otherwise)
+        help='Enable verbose output',
+    )
+***** INFERENCE_IQA_OPTIMIZED.PY
+
+    parser.add_argument(
+        "-t", "--target",
+        type=str,
+        required=True
+    )
+*****
+
+***** inference_iqa.py
+
+    args = parser.parse_args()
+***** INFERENCE_IQA_OPTIMIZED.PY
+
+    parser.add_argument(
+        "-m", "--metric_name",
+        type=str,
+        default="musiq"
+    )
+
+    parser.add_argument(
+        "--metric_mode",
+        type=str,
+        default="NR"
+    )
+
+    parser.add_argument(
+        "--device",
+        type=str,
+        default=None
+    )
+
+    parser.add_argument(
+        "--batch_size",
+        type=int,
+        default=5
+    )
+
+    parser.add_argument(
+        "--fp16",
+        action="store_true"
+    )
+
+    parser.add_argument(
+        "--warmup",
+        type=int,
+        default=3
+    )
+
+    parser.add_argument(
+        "--repeats",
+        type=int,
+        default=20
+    )
+
+    parser.add_argument(
+        "--save_file",
+        type=str,
+        default=None
+    )
+
+    parser.add_argument(
+        "-v", "--verbose",
+        action="store_true"
+    )
+
+    args = parser.parse_args()
+*****
+
+***** inference_iqa.py
+
+    metric_name = args.metric_name
+
+    # set up IQA model
+    iqa_model = create_metric(
+        metric_name, metric_mode=args.metric_mode, device=args.device
+    )
+    metric_mode = iqa_model.metric_mode
+
+***** INFERENCE_IQA_OPTIMIZED.PY
+
+    if args.batch_size < 1 or args.repeats < 1:
+        raise ValueError("Batch size?Ä repeats??1 ?¥ÏÉÅ?¥Ïñ¥???©Îãà??")
+
+    if args.warmup < 0:
+        raise ValueError("Warmup?Ä 0 ?¥ÏÉÅ?¥Ïñ¥???©Îãà??")
+
+    if args.metric_name.lower() != "musiq":
+        raise ValueError("??ÏµúÏ†Å??Î≤ÑÏ†Ñ?Ä MUSIQ ?ÑÏö©?ÖÎãà??")
+
+    if args.metric_mode.upper() != "NR":
+        raise ValueError("MUSIQ ÏµúÏ†Å??Î≤ÑÏ†Ñ?Ä NR Î™®ÎìúÎß?ÏßÄ?êÌï©?àÎã§.")
+
+    device = args.device or (
+        "cuda" if torch.cuda.is_available() else "cpu"
+    )
+
+    if device.startswith("cuda") and not torch.cuda.is_available():
+        raise RuntimeError("CUDA GPUÎ•??¨Ïö©?????ÜÏäµ?àÎã§.")
+
+    if args.fp16 and not device.startswith("cuda"):
+        raise RuntimeError("FP16?Ä CUDA GPU?êÏÑúÎß??¨Ïö©?????àÏäµ?àÎã§.")
+
+    # GPU ?§Ï†ï
+    if device.startswith("cuda"):
+        torch.backends.cudnn.benchmark = True
+        print("GPU:", torch.cuda.get_device_name(0))
+
+    # ?¥Î?ÏßÄ Í≤ΩÎ°ú ?ïÏù∏
+    extensions = ["*.bmp", "*.png", "*.jpg", "*.jpeg"]
+
+*****
+
+¥ŸΩ√ µø±‚»≠«œ¡ˆ ∏¯«ﬂΩ¿¥œ¥Ÿ. ∆ƒ¿œø° ≥ π´ ¬˜¿Ã∞° ∏πΩ¿¥œ¥Ÿ.
+***** inference_iqa.py
+    if os.path.isfile(args.target):
+        input_paths = [args.target]
+        if args.ref is not None:
+            ref_paths = [args.ref]
+    else:
+        input_paths = sorted(glob.glob(os.path.join(args.target, '*')))
+        if args.ref is not None:
+            ref_paths = sorted(glob.glob(os.path.join(args.ref, '*')))
+
+    if args.save_file:
+        sf = open(args.save_file, 'w')
+        sfwriter = csv.writer(sf)
+
+    avg_score = 0
+    test_img_num = len(input_paths)
+    if 'fid' not in metric_name:
+        pbar = tqdm(total=test_img_num, unit='image')
+        for idx, img_path in enumerate(input_paths):
+            img_name = os.path.basename(img_path)
+            if metric_mode == 'FR':
+                ref_img_path = ref_paths[idx]
+            else:
+                ref_img_path = None
+
+            start_time = time()
+            score = iqa_model(img_path, ref_img_path).cpu().item()
+            end_time = time()
+            avg_score += score
+            pbar.update(1)
+            pbar.set_description(f'{metric_name} of {img_name}: {score}')
+            pbar.write(
+                f'{metric_name} of {img_name}: {score}\tTime: {end_time - start_time:.2f}s'
+            )
+            if args.save_file:
+                sfwriter.writerow([img_name, score])
+
+        pbar.close()
+        avg_score /= test_img_num
+    else:
+        assert os.path.isdir(args.target) and os.path.isdir(args.ref), (
+            'input path must be a folder for FID.'
+        )
+        avg_score = iqa_model(args.target, args.ref)
+
+    if args.verbose and torch.cuda.is_available():
+        print(torch.cuda.memory_summary())
+
+    msg = f'Average {metric_name} score of {args.target} with {test_img_num} images is: {avg_score}'
+    print(msg)
+    if args.save_file:
+        sf.close()
+
+    if args.save_file:
+        print(f'Done! Results are in {args.save_file}.')
+    else:
+        print('Done!')
+
+
+if __name__ == '__main__':
+    main()
+***** INFERENCE_IQA_OPTIMIZED.PY
+    if os.path.isfile(args.target):
+        image_paths = [args.target]
+    else:
+        image_paths = []
+
+        for ext in extensions:
+            image_paths.extend(
+                glob.glob(os.path.join(args.target, ext))
+            )
+
+        image_paths = sorted(image_paths)
+
+    if not image_paths:
+        raise RuntimeError("?ÖÎ†• ?¥Î?ÏßÄÎ•?Ï∞æÏùÑ ???ÜÏäµ?àÎã§.")
+
+    print("?¥Î?ÏßÄ Í∞úÏàò:", len(image_paths))
+
+    # ?¥Î?ÏßÄ Î°úÎî©
+    print("\n?¥Î?ÏßÄ Î°úÎî© Ï§?..")
+
+    images = load_images(image_paths, device)
+
+    print("?¥Î?ÏßÄ ?¨Í∏∞:", tuple(images.shape))
+
+    # Î™®Îç∏ ?ùÏÑ±
+    print("\nMUSIQ Î™®Îç∏ Î°úÎî© Ï§?..")
+
+    model = pyiqa.create_metric(
+        args.metric_name,
+        metric_mode="NR",
+        device=device
+    )
+
+    model.eval()
+
+    print("MUSIQ Î™®Îç∏ Î°úÎî© ?ÑÎ£å")
+
+    # GPU Î©îÎ™®Î¶?Ï¥àÍ∏∞?
+    if device.startswith("cuda"):
+        torch.cuda.reset_peak_memory_stats()
+
+    # ?åÎ∞ç?
+    print("\nGPU ?åÎ∞ç??Ï§?..")
+
+    for _ in range(args.warmup):
+        inference(
+            model,
+            images,
+            args.batch_size,
+            args.fp16,
+            device
+        )
+
+    synchronize()
+
+    # ?±Îä• Ï∏°Ï†ï
+    print("\n?±Îä• Ï∏°Ï†ï ?úÏûë")
+
+    elapsed_times = []
+    final_scores = []
+
+    for repeat in tqdm(range(args.repeats), desc="Benchmark"):
+
+        synchronize()
+        start_time = time.perf_counter()
+
+        scores = inference(
+            model,
+            images,
+            args.batch_size,
+            args.fp16,
+            device
+        )
+
+        synchronize()
+
+        elapsed = time.perf_counter() - start_time
+
+        elapsed_times.append(elapsed)
+
+        if repeat == 0:
+            final_scores = scores
+
+    # ?±Îä• Í≥ÑÏÇ∞
+    avg_time = float(np.mean(elapsed_times))
+    std_time = float(np.std(elapsed_times))
+
+    total_images = len(image_paths)
+
+    latency = avg_time / total_images
+    throughput = total_images / avg_time
+
+    if device.startswith("cuda"):
+        peak_memory = (
+            torch.cuda.max_memory_allocated() / (1024 ** 2)
+        )
+    else:
+        peak_memory = 0
+
+    avg_score = float(np.mean(final_scores))
+*****
+
