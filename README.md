@@ -165,3 +165,15 @@ FP32와 FP16 정밀도 비교 실험을 통해 FP16 적용 시 추론 처리량�
 실험 결과를 바탕으로 품질 예측 성능과 추론 효율 사이의 균형을 고려한 MUSIQ FP16 설정과 빠른 처리 속도를 우선하는 TOPIQ-NR FP16 설정을 제안했습니다.
 
 최종적으로 벤치마크 실험 코드와 Streamlit 기반 웹 애플리케이션을 구현하여 이미지 품질 평가부터 모델 성능 비교 및 결과 저장까지 수행할 수 있는 시스템을 완성했습니다.
+
+## 8. 실행 화면
+
+### 단일 이미지 평가
+![Single Result](docs/images/streamlit_single_result.png)
+
+### 여러 이미지 일괄 평가
+![Batch Result](docs/images/streamlit_batch_results.png)
+
+## 9. 실험 결과 그래프
+
+![Benchmark Comparison](docs/images/benchmark_comparison.png)
